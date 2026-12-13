@@ -59,10 +59,57 @@ from ultralytics import YOLO
 WEIGHTS = Path(__file__).resolve().parent / "best.pt"
 CONF = 0.15
 IMGSZ = 640
+DEFAULT_CLASS_CONF_THRESHOLDS = {
+    "Garbage on Public Place": 0.28,
+    "Tree": 0.20,
+}
+DEFAULT_DEDUPE_CONTAINMENT_THRESHOLD = 0.8
+DEFAULT_DEDUPE_IOU_THRESHOLD = 0.6
 MAPILLARY_API = "https://graph.mapillary.com"
 MAX_RADIUS_M = 500
 MAX_THUMBS = 400  # keeps the HTML report a reasonable size
 # --------------------------------------------------
+
+
+def parse_class_conf_overrides(value):
+    """Parse comma-separated class=threshold pairs."""
+    overrides = {}
+    if not value.strip():
+        return overrides
+    for entry in value.split(","):
+        class_name, separator, raw_threshold = entry.partition("=")
+        class_name = class_name.strip()
+        if not separator or not class_name:
+            raise argparse.ArgumentTypeError(
+                f"Expected Class=threshold in --class-conf entry {entry!r}."
+            )
+        if class_name in overrides:
+            raise argparse.ArgumentTypeError(
+                f"Class {class_name!r} appears more than once in --class-conf."
+            )
+        try:
+            threshold = float(raw_threshold.strip())
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(
+                f"Invalid confidence threshold in --class-conf entry {entry!r}."
+            ) from exc
+        if not math.isfinite(threshold) or not 0.0 <= threshold <= 1.0:
+            raise argparse.ArgumentTypeError(
+                f"Confidence threshold for {class_name!r} must be between 0 and 1."
+            )
+        overrides[class_name] = threshold
+    return overrides
+
+
+def parse_unit_interval(value):
+    try:
+        threshold = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Threshold must be a number between 0 and 1.") from exc
+    if not math.isfinite(threshold) or not 0.0 <= threshold <= 1.0:
+        raise argparse.ArgumentTypeError("Threshold must be a number between 0 and 1.")
+    return threshold
+
 
 CSV_FIELDS = [
     "source", "frame", "time_s", "class", "confidence", "track_id",
@@ -501,8 +548,10 @@ def _read_overlay_gps(video_path, samples_per_s, max_samples):
     clean.append((max(secs, clean[-1][0]), clean[-1][1], clean[-1][2]))
     return GPSTrack(
         clean, "GPS read from text printed on the video (OCR)",
-        "Positions were read from the coordinates printed on the video by the camera app "
-        "(about one reading every two seconds). Check a few pins on the map.",
+        "APPROXIMATE: positions were read from coordinates printed on the video "
+        "(about one reading every two seconds) and interpolated between readings. "
+        "Check a few pins on the map.",
+        approximate=True,
     ), ""
 
 
@@ -846,6 +895,69 @@ def _iou(a, b):
     return inter / union if union > 0 else 0.0
 
 
+def _containment(a, b):
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    area_a = max(0.0, a[2] - a[0]) * max(0.0, a[3] - a[1])
+    area_b = max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+    smaller_area = min(area_a, area_b)
+    return inter / smaller_area if smaller_area > 0 else 0.0
+
+
+def filter_detections_by_class_conf(detections, global_conf, class_conf=None):
+    thresholds = dict(DEFAULT_CLASS_CONF_THRESHOLDS)
+    thresholds.update(class_conf or {})
+    kept = [
+        detection for detection in detections
+        if detection["confidence"] >= max(
+            global_conf, thresholds.get(detection["class"], global_conf)
+        )
+    ]
+    return kept, len(detections) - len(kept)
+
+
+def merge_duplicate_detections(
+    detections,
+    containment_threshold=DEFAULT_DEDUPE_CONTAINMENT_THRESHOLD,
+    iou_threshold=DEFAULT_DEDUPE_IOU_THRESHOLD,
+):
+    """Keep the highest-confidence same-class box from each overlapping group."""
+    ranked = sorted(
+        enumerate(detections),
+        key=lambda item: (-item[1]["confidence"], item[0]),
+    )
+    kept = []
+    for index, detection in ranked:
+        box = (detection["x1"], detection["y1"], detection["x2"], detection["y2"])
+        duplicate = False
+        for _kept_index, other in kept:
+            if detection["class_id"] != other["class_id"]:
+                continue
+            other_box = (other["x1"], other["y1"], other["x2"], other["y2"])
+            if (_containment(box, other_box) > containment_threshold
+                    or _iou(box, other_box) > iou_threshold):
+                duplicate = True
+                break
+        if not duplicate:
+            kept.append((index, detection))
+    kept.sort(key=lambda item: item[0])
+    return [detection for _index, detection in kept], len(detections) - len(kept)
+
+
+def validate_class_conf_overrides(model, args):
+    overrides = getattr(args, "class_conf", {})
+    if not overrides:
+        return
+    names = model.names.values() if isinstance(model.names, dict) else model.names
+    unknown = sorted(set(overrides) - set(names))
+    if unknown:
+        raise ValueError(
+            f"Unknown class name(s) in --class-conf: {', '.join(unknown)}. "
+            f"Model classes: {', '.join(str(name) for name in names)}"
+        )
+
+
 class SimpleTracker:
     """Gives every detection a track_id by matching it to an object of the SAME
     class seen recently. Unlike YOLO's tracker it keeps low-confidence boxes, and it
@@ -981,7 +1093,7 @@ _PALETTE = [(60, 76, 231), (113, 204, 46), (219, 152, 52), (15, 196, 241),
 
 
 def draw_tracks(img, items, names):
-    """Draw counted objects: box + 'Class #id conf'."""
+    """Draw object boxes and class labels, including track IDs when available."""
     h = img.shape[0]
     thick = max(2, int(h / 540))
     fs = max(0.5, h / 1400)
@@ -990,7 +1102,10 @@ def draw_tracks(img, items, names):
         color = _PALETTE[cls % len(_PALETTE)]
         x1, y1, x2, y2 = [int(v) for v in box]
         cv2.rectangle(img, (x1, y1), (x2, y2), color, thick)
-        label = f"{names.get(cls, cls)} #{tid} {conf:.2f}"
+        label = str(names.get(cls, cls))
+        if tid is not None:
+            label += f" #{tid}"
+        label += f" {conf:.2f}"
         (tw, th), base = cv2.getTextSize(label, font, fs, 2)
         ty = y1 if y1 - th - base - 4 >= 0 else y1 + th + base + 4
         cv2.rectangle(img, (x1, ty - th - base - 4), (x1 + tw + 6, ty), color, -1)
@@ -998,7 +1113,51 @@ def draw_tracks(img, items, names):
                     (255, 255, 255), 2, cv2.LINE_AA)
 
 
+def draw_detection_boxes(img, detections, names):
+    items = [
+        (
+            detection["track_id"],
+            detection["class_id"],
+            (detection["x1"], detection["y1"], detection["x2"], detection["y2"]),
+            detection["confidence"],
+        )
+        for detection in detections
+    ]
+    draw_tracks(img, items, names)
+
+
+def reencode_annotated_video(path):
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        print("ffmpeg not found; keeping annotated video in mp4v format.")
+        return
+
+    encoded_path = path.with_name(path.stem + "_h264.tmp.mp4")
+    try:
+        result = subprocess.run(
+            [
+                ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(path), "-c:v", "libx264", "-preset", "fast",
+                "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                str(encoded_path),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            detail = result.stderr.strip() or "ffmpeg returned a non-zero exit code"
+            raise RuntimeError(f"Could not encode annotated video as H.264: {detail}")
+        if not encoded_path.is_file() or encoded_path.stat().st_size == 0:
+            raise RuntimeError("ffmpeg did not create an H.264 output video.")
+        os.replace(encoded_path, path)
+    finally:
+        if encoded_path.exists():
+            encoded_path.unlink()
+    print("Annotated video encoded as H.264.")
+
+
 def process_video(model, video_path, args, log):
+    validate_class_conf_overrides(model, args)
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         raise ValueError(f"Unable to open video: {video_path}")
@@ -1038,8 +1197,10 @@ def process_video(model, video_path, args, log):
         model.predictor = None  # fresh tracker for every video
     progress_cb = getattr(args, "progress_cb", None)
     counts, hits = Counter(), Counter()
+    removed_by_class_threshold = 0
+    merged_duplicate_boxes = 0
     untracked = 0
-    last_result, frame_no = None, 0
+    last_boxes_info, frame_no = None, 0
     print("Press Q in the video window to stop." if args.show else "Running without preview.")
 
     try:
@@ -1053,8 +1214,20 @@ def process_video(model, video_path, args, log):
 
             if frame_no % args.stride == 0:
                 result = infer(model, frame, args, use_yolo_tracker)
-                last_result = result
-                boxes_info = [box_info(model, b) for b in result.boxes]
+                raw_boxes_info = [box_info(model, b) for b in result.boxes]
+                boxes_info, removed = filter_detections_by_class_conf(
+                    raw_boxes_info, args.conf, getattr(args, "class_conf", None)
+                )
+                removed_by_class_threshold += removed
+                boxes_info, removed = merge_duplicate_detections(
+                    boxes_info,
+                    getattr(args, "dedupe_containment_threshold",
+                            DEFAULT_DEDUPE_CONTAINMENT_THRESHOLD),
+                    getattr(args, "dedupe_iou_threshold",
+                            DEFAULT_DEDUPE_IOU_THRESHOLD),
+                )
+                merged_duplicate_boxes += removed
+                last_boxes_info = boxes_info
                 if use_own:
                     own_tracker.update(boxes_info)
                 for info in boxes_info:
@@ -1081,24 +1254,17 @@ def process_video(model, video_path, args, log):
                                 own_tracker.confirmed(args.min_hits, hold_frames),
                                 model.names)
                 else:
-                    annotated = result.plot()
-                    if use_own:
-                        _fs = max(0.5, height / 1600)
-                        for _i in boxes_info:
-                            _pos = (int(_i["x1"]) + 3, int(_i["y2"]) - 6)
-                            _txt = f"#{_i['track_id']}"
-                            cv2.putText(annotated, _txt, _pos, cv2.FONT_HERSHEY_SIMPLEX,
-                                        _fs, (0, 0, 0), 4, cv2.LINE_AA)
-                            cv2.putText(annotated, _txt, _pos, cv2.FONT_HERSHEY_SIMPLEX,
-                                        _fs, (0, 255, 255), 2, cv2.LINE_AA)
-            elif last_result is not None:
+                    annotated = frame.copy()
+                    draw_detection_boxes(annotated, boxes_info, model.names)
+            elif last_boxes_info is not None:
                 if draw_tracked:
                     annotated = frame.copy()
                     draw_tracks(annotated,
                                 own_tracker.confirmed(args.min_hits, hold_frames),
                                 model.names)
                 else:
-                    annotated = last_result.plot(img=frame.copy())
+                    annotated = frame.copy()
+                    draw_detection_boxes(annotated, last_boxes_info, model.names)
             else:
                 annotated = frame
 
@@ -1124,6 +1290,8 @@ def process_video(model, video_path, args, log):
         writer.release()
         close_previews()
 
+    reencode_annotated_video(out_path)
+
     for r in log.rows:  # CSV column is called "frame"
         r["frame"] = r.pop("frame_no", "")
 
@@ -1138,6 +1306,8 @@ def process_video(model, video_path, args, log):
             print(f"  {name}: {n}")
     else:
         print("  Nothing detected.")
+    print(f"Removed by class confidence thresholds: {removed_by_class_threshold}")
+    print(f"Duplicate boxes merged: {merged_duplicate_boxes}")
     geotagged = sum(1 for r in log.rows if r.get("lat") is not None)
     print(f"Geotagged: {geotagged} of {len(log.rows)}")
     print(f"\nAnnotated video  : {out_path}")
@@ -1162,6 +1332,8 @@ def process_video(model, video_path, args, log):
         "csv": base.with_name(base.name + "_detections.csv"),
         "geojson": base.with_name(base.name + "_detections.geojson"),
         "counts": dict(counts), "total": len(log.rows), "geotagged": geotagged,
+        "removed_by_class_threshold": removed_by_class_threshold,
+        "merged_duplicate_boxes": merged_duplicate_boxes,
         "gps": gps_info, "duration": frame_no / fps,
     }
 
@@ -1194,6 +1366,7 @@ def mapillary_search(token, lat, lon, radius_m, limit, include_pano=False):
 
 
 def process_mapillary(model, args, log):
+    validate_class_conf_overrides(model, args)
     token = args.mapillary_token or os.environ.get("MAPILLARY_TOKEN")
     if not token:
         token = clean_input(input("Paste your Mapillary client token (MLY|...): "))
@@ -1211,6 +1384,8 @@ def process_mapillary(model, args, log):
     out_dir.mkdir(parents=True, exist_ok=True)
 
     counts, checked = Counter(), 0
+    removed_by_class_threshold = 0
+    merged_duplicate_boxes = 0
     for i, img in enumerate(images, 1):
         mid = img["id"]
         try:
@@ -1229,8 +1404,21 @@ def process_mapillary(model, args, log):
         cap_ms = img.get("captured_at")
         when = datetime.fromtimestamp(cap_ms / 1000).strftime("%Y-%m-%d") if cap_ms else ""
 
-        for box in result.boxes:
-            info = box_info(model, box)
+        raw_boxes_info = [box_info(model, box) for box in result.boxes]
+        boxes_info, removed = filter_detections_by_class_conf(
+            raw_boxes_info, args.conf, getattr(args, "class_conf", None)
+        )
+        removed_by_class_threshold += removed
+        boxes_info, removed = merge_duplicate_detections(
+            boxes_info,
+            getattr(args, "dedupe_containment_threshold",
+                    DEFAULT_DEDUPE_CONTAINMENT_THRESHOLD),
+            getattr(args, "dedupe_iou_threshold",
+                    DEFAULT_DEDUPE_IOU_THRESHOLD),
+        )
+        merged_duplicate_boxes += removed
+
+        for info in boxes_info:
             counts[info["class"]] += 1
             log.add(
                 frame=frame, info=info,
@@ -1241,9 +1429,10 @@ def process_mapillary(model, args, log):
                 **{k: v for k, v in info.items() if k != "class_id"},
             )
 
-        annotated = result.plot()
+        annotated = frame.copy()
+        draw_detection_boxes(annotated, boxes_info, model.names)
         cv2.imwrite(str(out_dir / f"{mid}.jpg"), annotated)
-        print(f"  [{i}/{len(images)}] {mid}: {len(result.boxes)} detections")
+        print(f"  [{i}/{len(images)}] {mid}: {len(boxes_info)} detections")
 
         if args.show and show_preview("YOLO on Mapillary images (Q to stop)", annotated):
             print("Stopped by user.")
@@ -1256,6 +1445,8 @@ def process_mapillary(model, args, log):
             print(f"  {name}: {n}")
     else:
         print("  Nothing detected.")
+    print(f"Removed by class confidence thresholds: {removed_by_class_threshold}")
+    print(f"Duplicate boxes merged: {merged_duplicate_boxes}")
     print(f"\nAnnotated images : {out_dir}")
     base = out_dir / "mapillary"
     log.save(base)
@@ -1279,6 +1470,29 @@ def build_parser():
     p.add_argument("source", nargs="?", help="video path or URL (omit to be prompted)")
     p.add_argument("--weights", default=str(WEIGHTS))
     p.add_argument("--conf", type=float, default=CONF)
+    class_defaults = ", ".join(
+        f"{name}={threshold:.2f}"
+        for name, threshold in DEFAULT_CLASS_CONF_THRESHOLDS.items()
+    )
+    p.add_argument(
+        "--class-conf", type=parse_class_conf_overrides, default={},
+        metavar="CLASS=THRESHOLD,...",
+        help=f"class-specific confidence cutoffs (defaults: {class_defaults}); "
+             "for example: --class-conf \"Garbage on Public Place=0.40,Person=0.10\"",
+    )
+    p.add_argument(
+        "--dedupe-containment-threshold", "--dedupe-containment",
+        dest="dedupe_containment_threshold", type=parse_unit_interval,
+        default=DEFAULT_DEDUPE_CONTAINMENT_THRESHOLD,
+        help="merge same-class boxes when smaller-box containment exceeds this value "
+             "(default 0.8)",
+    )
+    p.add_argument(
+        "--dedupe-iou-threshold", "--dedupe-iou",
+        dest="dedupe_iou_threshold", type=parse_unit_interval,
+        default=DEFAULT_DEDUPE_IOU_THRESHOLD,
+        help="merge same-class boxes when IoU exceeds this value (default 0.6)",
+    )
     p.add_argument("--imgsz", type=int, default=IMGSZ)
     p.add_argument("--stride", type=int, default=1, help="run YOLO on every Nth frame")
     p.add_argument("--no-show", dest="show", action="store_false", help="hide preview window")

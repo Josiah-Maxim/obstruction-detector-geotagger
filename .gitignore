@@ -10,6 +10,7 @@ mapillary_output/
 .local_archive/
 
 # Local videos and generated detection results
+*.patch
 *.mp4
 *.mov
 *.avi
