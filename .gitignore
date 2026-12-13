@@ -1,0 +1,31 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+known_places.json
+downloads/
+mapillary_output/
+.local_archive/
+
+# Local videos and generated detection results
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.m4v
+*_report.html
+*_detections.csv
+*_detections.geojson
+
+# Local model weights other than the model required by this app
+*.pt
+!best.pt
+
+# Superseded local copies
+app_v6.py
+road_app_final.py
+patch3_detect_video.py
+*.bak*
