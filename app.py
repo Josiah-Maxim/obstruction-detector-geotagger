@@ -15,7 +15,6 @@ FIXES in this version (for the "black screen" problem):
   5. Report/video/CSV file reads are guarded against missing files.
 """
 
-import json
 import re
 import shlex
 import shutil
@@ -59,22 +58,7 @@ VIDEO_TYPES = ["mp4", "mov", "avi", "mkv", "webm", "m4v"]
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 COORD_RE = re.compile(r"^\s*-?\d+(?:\.\d+)?\s*[,;\s]\s*-?\d+(?:\.\d+)?\s*$")
 
-# --- Built-in test route (Alangilan / Golden Country Homes) -----------------
-# The test videos all pass these streets, in this order. No searching, no questions.
-#
-# !! The coordinates below are PLACEHOLDERS (roughly 100 m apart near the campus area),
-# !! because the streets could not be looked up online. Put the exact numbers in once:
-# !! run the app -> "Route settings" -> paste lat, lon for each street -> "Save pins".
-# !! (Or just edit the numbers here.) Saved pins are stored in known_places.json.
-TEST_ROUTE = [
-    ("Mars Street",    13.7861, 121.0751),
-    ("Universe 2",     13.7861, 121.0761),
-    ("Neptune Street", 13.7861, 121.0771),
-]
-KNOWN_PLACES_FILE = HERE / "known_places.json"
-
-OPT_PRESET = "Automatic - Alangilan / Golden Country Homes test area"
-OPT_AUTO = "Use the GPS saved inside the video (automatic)"
+OPT_AUTO = "Use GPS from the video (automatic: metadata/OCR)"
 OPT_PLACES = "I'll type the streets / places the video passed"
 OPT_GPX = "I have a GPX file from a GPS app"
 OPT_SKIP = "Skip - I don't need a map"
@@ -139,38 +123,6 @@ def resolve_places(lines, area):
         else:
             rows.append({"text": raw, "ok": True, "lat": res[0], "lon": res[1], "label": res[2]})
     return rows
-
-
-def load_known_places():
-    """Pins you saved earlier: {"Mars Street": [lat, lon], ...}"""
-    try:
-        data = json.loads(KNOWN_PLACES_FILE.read_text(encoding="utf-8"))
-        return {k: (float(v[0]), float(v[1])) for k, v in data.items()}
-    except (OSError, ValueError, KeyError, IndexError, TypeError):
-        return {}
-
-
-def save_known_places(places):
-    KNOWN_PLACES_FILE.write_text(
-        json.dumps({k: [v[0], v[1]] for k, v in places.items()}, indent=2),
-        encoding="utf-8",
-    )
-
-
-def preset_points():
-    """The built-in test route as (name, lat, lon, confirmed).
-
-    'confirmed' is True when you saved an exact pin for that street (known_places.json).
-    """
-    known = load_known_places()
-    pts = []
-    for name, lat, lon in TEST_ROUTE:
-        if name in known:
-            lat, lon = known[name]
-            pts.append((name, lat, lon, True))
-        else:
-            pts.append((name, lat, lon, False))
-    return pts
 
 
 def video_info(path):
@@ -294,61 +246,12 @@ else:
 # ----------------------------------------------------------------- step 2
 st.header("2. Where was it filmed?")
 mode = st.radio("How should we find the locations?",
-                [OPT_PRESET, OPT_AUTO, OPT_PLACES, OPT_GPX, OPT_SKIP],
+                [OPT_AUTO, OPT_PLACES, OPT_GPX, OPT_SKIP],
                 label_visibility="collapsed")
 
 route_str, gpx_path, location_ok = None, None, True
 
-if mode == OPT_PRESET:
-    # 1) If the video has GPS inside it, that is the most accurate - use it automatically.
-    use_embedded = False
-    if video_path:
-        kind, text = gps_status(video_path)
-        if kind == "success":
-            st.success(text)
-            use_embedded = True
-
-    # 2) Otherwise use the built-in Alangilan test route. Nothing to type or choose.
-    if not use_embedded:
-        points = preset_points()
-
-        with st.expander("Route settings (optional)"):
-            st.caption("Streets are taken in this order: "
-                       + " → ".join(p[0] for p in points) + ".")
-            reverse = st.checkbox("This video went the other way (reverse the order)")
-            st.caption("Exact position of each street - right-click the spot in Google Maps, "
-                       "click the numbers to copy them, paste here as  lat, lon.")
-            overrides = {}
-            for name, lat, lon, _ in points:
-                val = st.text_input(name, value=f"{lat:.6f}, {lon:.6f}", key=f"pin_{name}")
-                if COORD_RE.match(val):
-                    overrides[name] = dv.parse_latlon(val)
-                else:
-                    st.caption(f"⚠️ Could not read '{val}' for {name} - using the previous value.")
-            if st.button("Save pins (do this once)"):
-                known = load_known_places()
-                known.update(overrides)
-                save_known_places(known)
-                st.success(f"Saved to {KNOWN_PLACES_FILE.name}. Used automatically from now on.")
-
-        route = [(n, *overrides.get(n, (la, lo)), ok) for n, la, lo, ok in points]
-        if reverse:
-            route = route[::-1]
-
-        if video_path:
-            st.info("No GPS inside this video, so the built-in test route is used: "
-                    + " → ".join(r[0] for r in route) + ".")
-        else:
-            st.caption("Upload a video first. If it has no GPS inside, the built-in test route is used: "
-                       + " → ".join(r[0] for r in route) + ".")
-        if not all(r[3] for r in route):
-            st.warning("Street positions are approximate until you save exact pins "
-                       "(open 'Route settings' once, paste the coordinates, click Save pins). "
-                       "Until then map positions are only rough.")
-        show_map(pd.DataFrame([{"lat": r[1], "lon": r[2]} for r in route]))
-        route_str = "; ".join(f"{r[1]},{r[2]}" for r in route)
-
-elif mode == OPT_AUTO:
+if mode == OPT_AUTO:
     if video_path:
         kind, text = gps_status(video_path)
         getattr(st, kind)(text)
@@ -356,10 +259,10 @@ elif mode == OPT_AUTO:
         st.caption("Upload a video first and we'll check it for GPS.")
 
 elif mode == OPT_PLACES:
-    area = st.text_input("Town / city (added to every search)", value="Batangas City, Philippines")
+    area = st.text_input("Town / city (added to every search)")
     text = st.text_area(
         "One place per line, in the order the video travelled",
-        placeholder="Mars Street, Golden Country Homes, Alangilan\nNeptune Street, Golden Country Homes, Alangilan",
+        placeholder="Main Street, town/city\nCentral Avenue, town/city",
         height=130,
     )
     st.caption("First line = where the video starts, last line = where it ends. "
@@ -430,7 +333,7 @@ if st.button("▶ Run detection", type="primary", disabled=not can_run):
     ss.settings_used = f"conf={conf}, min_hits={min_hits}, stride={stride}" + (f", extra: {extra}" if extra else "")
     args.show, args.open_report, args.no_prompt, args.hud = False, False, True, True
     args.gpx = gpx_path
-    args.route = route_str if mode in (OPT_PLACES, OPT_PRESET) else None
+    args.route = route_str if mode == OPT_PLACES else None
     ss.location_used = (f"route: {args.route}" if args.route else
                         f"GPX file: {args.gpx}" if args.gpx else
                         "nothing sent - detector will look for GPS inside the video"
