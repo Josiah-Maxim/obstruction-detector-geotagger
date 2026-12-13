@@ -10,8 +10,10 @@ Run from the repository root:
 """
 from __future__ import annotations
 
+import logging
 import os
 import shutil
+import subprocess
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -31,6 +33,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import detect_video as dv  # noqa: E402
+import imageio_ffmpeg  # noqa: E402
 
 WEIGHTS = REPO_ROOT / "best.pt"
 JOBS_ROOT = REPO_ROOT / "roads_jobs"
@@ -39,6 +42,7 @@ MAX_UPLOAD_BYTES = int(os.getenv("ROADS_MAX_UPLOAD_BYTES", str(2 * 1024 * 1024 *
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v"}
 
 app = FastAPI(title="ROADS API", version="0.1.0")
+logger = logging.getLogger(__name__)
 
 origins = [
     item.strip()
@@ -74,6 +78,44 @@ def _set_job(job_id: str, **updates: Any) -> None:
     with jobs_lock:
         if job_id in jobs:
             jobs[job_id].update(updates)
+
+
+def _encode_annotated_video(source: Path) -> tuple[Path, bool]:
+    encoded = source.with_name(f"{source.stem}_web.mp4")
+    try:
+        command = [
+            imageio_ffmpeg.get_ffmpeg_exe(),
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-nostdin",
+            "-y",
+            "-i",
+            str(source),
+            "-an",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            "-crf",
+            "23",
+            "-preset",
+            "veryfast",
+            str(encoded),
+        ]
+        subprocess.run(command, check=True, capture_output=True, text=True)
+        if not encoded.is_file() or encoded.stat().st_size == 0:
+            raise RuntimeError("FFmpeg did not create an encoded video")
+        return encoded, True
+    except Exception:
+        logger.exception("Could not encode annotated video for browser playback")
+        try:
+            encoded.unlink(missing_ok=True)
+        except OSError:
+            logger.exception("Could not remove partial browser video output")
+        return source, False
 
 
 def _run_detection(
@@ -112,9 +154,13 @@ def _run_detection(
 
         # This is the actual hand-off to your groupmate's existing engine.
         result = dv.process_video(model, str(video_path), args, dv.DetectionLog())
+        _set_job(job_id, progress=99, message="Encoding video for web")
+        annotated_video, video_playable = _encode_annotated_video(
+            Path(result["annotated_video"])
+        )
 
         artifact_paths = {
-            "annotated_video": Path(result["annotated_video"]),
+            "annotated_video": annotated_video,
             "report": Path(result["report"]),
             "csv": Path(result["csv"]),
             "geojson": Path(result["geojson"]),
@@ -125,6 +171,7 @@ def _run_detection(
             "duration": result["duration"],
             "counts": result["counts"],
             "gps": result["gps"],
+            "video_playable": video_playable,
             "settings": {"confidence": conf, "min_hits": min_hits, "frame_stride": stride},
             "artifacts": {
                 name: f"/api/detection-jobs/{job_id}/artifacts/{name}"
@@ -140,18 +187,36 @@ def _run_detection(
             result=public_result,
             artifact_paths=artifact_paths,
         )
-    except Exception as exc:  # surfaced as a job error for the frontend
-        _set_job(job_id, status="failed", message=str(exc), error_type=type(exc).__name__)
+    except Exception as exc:
+        logger.exception("Detection job %s failed", job_id)
+        _set_job(
+            job_id,
+            status="failed",
+            message="Detection job failed. Check the API server logs for details.",
+            error_type=type(exc).__name__,
+        )
 
 
 @app.get("/api/health")
 def health():
+    try:
+        tesseract_available = bool(dv._setup_tesseract()[0])
+    except Exception:
+        logger.exception("Could not determine whether Tesseract is available")
+        tesseract_available = False
+    try:
+        exiftool_available = shutil.which("exiftool") is not None
+    except Exception:
+        logger.exception("Could not determine whether ExifTool is available")
+        exiftool_available = False
     return {
         "status": "ok",
         "project": "ROADS",
         "original_engine": "detect_video.py",
         "model_file_present": WEIGHTS.is_file(),
         "model_file": WEIGHTS.name,
+        "tesseract_available": tesseract_available,
+        "exiftool_available": exiftool_available,
     }
 
 
@@ -272,4 +337,12 @@ def download_artifact(job_id: str, artifact_name: str):
         path = job.get("artifact_paths", {}).get(artifact_name)
     if not path or not Path(path).is_file():
         raise HTTPException(404, "Artifact is not available yet")
+    if artifact_name in {"annotated_video", "report"}:
+        media_type = "video/mp4" if artifact_name == "annotated_video" else "text/html"
+        return FileResponse(
+            path,
+            filename=Path(path).name,
+            media_type=media_type,
+            content_disposition_type="inline",
+        )
     return FileResponse(path, filename=Path(path).name)
