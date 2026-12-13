@@ -301,8 +301,18 @@ def _clamp(x, lo, hi):
 with st.expander("Change detection settings (optional)"):
     st.caption("These start at the SAME defaults as running detect_video.py in the terminal. "
                "If you used extra options in the terminal, paste them below.")
+    class_conf_defaults = ", ".join(
+        f"{name}={threshold:.2f}"
+        for name, threshold in dv.DEFAULT_CLASS_CONF_THRESHOLDS.items()
+    )
+    st.caption(
+        f"Per-class confidence defaults: {class_conf_defaults}. "
+        "Override with --class-conf \"Class=0.35,Other Class=0.25\". "
+        "The global --conf is the model cutoff, so a lower class threshold cannot "
+        "recover detections below the global cutoff."
+    )
     extra = st.text_input("Extra terminal options (optional)", value="",
-                          placeholder="e.g.  --conf 0.15 --min-hits 3")
+                          placeholder="e.g. --conf 0.05 --min-hits 3 --class-conf \"Person=0.10\"")
     try:
         base = dv.build_parser().parse_args(shlex.split(extra))
     except (Exception, SystemExit):
@@ -389,6 +399,10 @@ def show_results(res):
                    "in step 3 if the numbers look too high.")
     else:
         st.write("Nothing was detected. Try lowering the minimum confidence in step 3.")
+
+    removed1, removed2 = st.columns(2)
+    removed1.metric("Removed by class confidence", res["removed_by_class_threshold"])
+    removed2.metric("Duplicate boxes merged", res["merged_duplicate_boxes"])
 
     # ---- Map report (guarded: huge HTML freezes / blanks the browser tab)
     st.subheader("Map report")

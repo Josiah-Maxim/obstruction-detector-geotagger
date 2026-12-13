@@ -32,9 +32,25 @@ For command-line video processing:
 python detect_video.py path\to\video.mp4
 ```
 
+Detection tuning is available with `--conf`, `--class-conf`,
+`--dedupe-containment-threshold`, and `--dedupe-iou-threshold`. The default
+class-specific cutoffs are `Garbage on Public Place=0.28` and `Tree=0.20`;
+other classes use the global `--conf` value. The global confidence is the
+minimum passed to YOLO, so a lower per-class cutoff cannot recover detections
+that YOLO already discarded. Same-class boxes are merged when containment is
+over 0.8 or IoU is over 0.6 by default.
+
+Override class cutoffs with a comma-separated `--class-conf` argument, for
+example `--class-conf "Garbage on Public Place=0.30,Tree=0.22"`. Detection
+counts are estimates, not audited object counts. The model rarely detects
+Person and missed Traffic sign and Broken Road Sign in the sample clip.
+
 The app and command-line tool write the annotated video, HTML report, CSV, and
 GeoJSON beside the input video. These outputs and local sample videos are
 intentionally ignored by Git.
+
+If FFmpeg is installed, annotated videos are re-encoded as H.264. Otherwise,
+the app keeps the OpenCV `mp4v` output and reports that FFmpeg was unavailable.
 
 ## Location sources
 
