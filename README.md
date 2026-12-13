@@ -49,8 +49,11 @@ The app and command-line tool write the annotated video, HTML report, CSV, and
 GeoJSON beside the input video. These outputs and local sample videos are
 intentionally ignored by Git.
 
-If FFmpeg is installed, annotated videos are re-encoded as H.264. Otherwise,
-the app keeps the OpenCV `mp4v` output and reports that FFmpeg was unavailable.
+FFmpeg is optional. When it is installed and on `PATH`, annotated videos are
+re-encoded as H.264 for browser playback. Without it, the video remains in
+OpenCV `mp4v` format and the app prints a fallback note. On Windows, verify the
+package ID with `winget search --name FFmpeg`, then install, for example, with
+`winget install --id Gyan.FFmpeg.Essentials --exact`.
 
 ## Location sources
 
