@@ -11,6 +11,22 @@ import { GovernmentSignIn } from './pages/GovernmentSignIn';
 import { GovernmentDashboard } from './pages/GovernmentDashboard';
 import { DetectionWorkspace } from './pages/DetectionWorkspace';
 
+const DEMO_AUTH_STORAGE_KEY = 'roads-demo-authenticated';
+
+function hasDemoAuthentication() {
+  try {
+    return window.sessionStorage.getItem(DEMO_AUTH_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function ProtectedDetectionRoute({ authenticated }: { authenticated: boolean }) {
+  return authenticated
+    ? <DetectionWorkspace />
+    : <Navigate to="/government/sign-in" replace />;
+}
+
 function PublicLayout({ theme, toggleTheme, onRead, increaseText, decreaseText }: {
   theme: 'light' | 'dark'; toggleTheme: () => void; onRead: () => void; increaseText: () => void; decreaseText: () => void;
 }) {
@@ -20,6 +36,7 @@ function PublicLayout({ theme, toggleTheme, onRead, increaseText, decreaseText }
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => (localStorage.getItem('roads-theme') as 'light' | 'dark') || 'light');
   const [scale, setScale] = useState(1);
+  const [governmentAuthenticated, setGovernmentAuthenticated] = useState(hasDemoAuthentication);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('roads-theme', theme);
@@ -47,6 +64,23 @@ export default function App() {
   const toggleTheme = () => setTheme(current => current === 'light' ? 'dark' : 'light');
   const increaseText = () => setScale(current => Math.min(1.25, Number((current + 0.05).toFixed(2))));
   const decreaseText = () => setScale(current => Math.max(0.9, Number((current - 0.05).toFixed(2))));
+  function authenticateDemoUser() {
+    try {
+      window.sessionStorage.setItem(DEMO_AUTH_STORAGE_KEY, 'true');
+    } catch {
+      return false;
+    }
+    setGovernmentAuthenticated(true);
+    return true;
+  }
+  function logoutDemoUser() {
+    try {
+      window.sessionStorage.removeItem(DEMO_AUTH_STORAGE_KEY);
+    } catch (error) {
+      console.error('Could not clear the demo sign-in state from this browser session.', error);
+    }
+    setGovernmentAuthenticated(false);
+  }
 
   return <div className="app-root">
     <Routes>
@@ -58,10 +92,15 @@ export default function App() {
         <Route path="/faq" element={<FAQ />} />
         <Route path="/contact" element={<Contact />} />
       </Route>
-      <Route path="/government/sign-in" element={<GovernmentSignIn />} />
-      <Route path="/government" element={<GovShell theme={theme} toggleTheme={toggleTheme} />}>
+      <Route path="/government/sign-in" element={<GovernmentSignIn onAuthenticated={authenticateDemoUser} />} />
+      <Route path="/government" element={<GovShell
+        theme={theme}
+        toggleTheme={toggleTheme}
+        authenticated={governmentAuthenticated}
+        onLogout={logoutDemoUser}
+      />}>
         <Route index element={<GovernmentDashboard />} />
-        <Route path="detection" element={<DetectionWorkspace />} />
+        <Route path="detection" element={<ProtectedDetectionRoute authenticated={governmentAuthenticated} />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

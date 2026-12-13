@@ -82,8 +82,13 @@ Open [http://localhost:5173](http://localhost:5173). Tesseract and ExifTool
 are optional; automatic reading of printed GPS coordinates needs the Tesseract
 program installed on the API machine. Jobs are held in memory and are lost
 when the API restarts, and a single video is processed at a time. The web app
-has no authentication; do not expose it publicly or use it for restricted
-government data.
+has no backend authentication; do not expose it publicly or use it for
+restricted government data. The Government Access screen has a frontend-only
+gallery-walk demo login, which is not a security boundary and must not be used
+as a permanent production authentication mechanism. A government deployment
+requires backend authentication, securely hashed passwords, server-managed
+sessions, and role-based authorization. The existing government dashboard
+preview remains accessible; `/government/detection` requires the demo login.
 
 ## Location sources
 
