@@ -4,10 +4,15 @@ __pycache__/
 venv/
 .env
 .env.*
+!.env.example
+!frontend/.env.example
 known_places.json
 downloads/
 mapillary_output/
 .local_archive/
+roads_jobs/
+node_modules/
+frontend/dist/
 
 # Local videos and generated detection results
 *.patch

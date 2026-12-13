@@ -55,6 +55,36 @@ OpenCV `mp4v` format and the app prints a fallback note. On Windows, verify the
 package ID with `winget search --name FFmpeg`, then install, for example, with
 `winget install --id Gyan.FFmpeg.Essentials --exact`.
 
+## Web app (API + React frontend)
+
+The `frontend/` was imported from
+[jrpogi07/ROADS](https://github.com/jrpogi07/ROADS), branch
+`feature/roads-frontend`. Start the API from the repository root in one
+PowerShell window:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -r backend/requirements.txt
+python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+In a second PowerShell window, from the repository root:
+
+```powershell
+Set-Location frontend
+npm ci
+Copy-Item .env.example .env
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). Tesseract and ExifTool
+are optional; automatic reading of printed GPS coordinates needs the Tesseract
+program installed on the API machine. Jobs are held in memory and are lost
+when the API restarts, and a single video is processed at a time. The web app
+has no authentication; do not expose it publicly or use it for restricted
+government data.
+
 ## Location sources
 
 The detector can use a GPX track, a supplied route, GPS embedded in a video,
