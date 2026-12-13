@@ -548,8 +548,10 @@ def _read_overlay_gps(video_path, samples_per_s, max_samples):
     clean.append((max(secs, clean[-1][0]), clean[-1][1], clean[-1][2]))
     return GPSTrack(
         clean, "GPS read from text printed on the video (OCR)",
-        "Positions were read from the coordinates printed on the video by the camera app "
-        "(about one reading every two seconds). Check a few pins on the map.",
+        "APPROXIMATE: positions were read from coordinates printed on the video "
+        "(about one reading every two seconds) and interpolated between readings. "
+        "Check a few pins on the map.",
+        approximate=True,
     ), ""
 
 
