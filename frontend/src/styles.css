@@ -1,38 +1,38 @@
 :root {
   font-family: 'DM Sans', sans-serif;
-  color: #20231f;
-  background: #f2efe7;
+  color: #18264b;
+  background: #f4f6ff;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --bg: #f2efe7;
-  --paper: #faf8f2;
-  --surface: #eae6dc;
-  --surface-2: #e2ded3;
-  --ink: #20231f;
-  --muted: #6e7069;
-  --line: #d3d0c6;
-  --orange: #f06432;
-  --blue: #315bc8;
-  --red: #e34e43;
-  --lime: #c6d94b;
-  --green: #3d8a66;
-  --shadow: 0 18px 55px rgba(35, 38, 31, .08);
+  --bg: #f4f6ff;
+  --paper: #ffffff;
+  --surface: #edf1ff;
+  --surface-2: #e2e9ff;
+  --ink: #18264b;
+  --muted: #65718e;
+  --line: #d6def5;
+  --orange: #6B1DC9;
+  --blue: #2050EE;
+  --red: #6B1DC9;
+  --lime: #2050EE;
+  --green: #114CC4;
+  --shadow: 0 20px 60px rgba(31, 65, 160, .12);
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #191d1b;
-  --paper: #222824;
-  --surface: #29302b;
-  --surface-2: #343c36;
-  --ink: #f1eee5;
-  --muted: #a8ada4;
-  --line: #404941;
-  --orange: #ff7848;
-  --blue: #7797ff;
-  --red: #ff786d;
-  --lime: #d6e966;
-  --green: #75c69b;
-  --shadow: 0 18px 55px rgba(0, 0, 0, .25);
+  --bg: #10172f;
+  --paper: #182342;
+  --surface: #202d55;
+  --surface-2: #293969;
+  --ink: #f2f5ff;
+  --muted: #b2bfdf;
+  --line: #354574;
+  --orange: #a879f0;
+  --blue: #6f91ff;
+  --red: #b58aff;
+  --lime: #8eabff;
+  --green: #6f91ff;
+  --shadow: 0 20px 60px rgba(0, 0, 0, .28);
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 100px; }
@@ -193,3 +193,213 @@ h1 em, h2 em, .signin-main h1 em, .access-card h2 em { font-style: normal; color
   .signin-left { padding: 25px 23px; min-height: 430px; }.signin-main h1 { font-size: 3.7rem; }.signin-bottom { font-size: .49rem; }.signin-right { padding: 25px 22px; }.signin-card { padding-block: 45px; }.signin-card h2 { font-size: 2rem; }
   .gov-topbar { height: 58px; padding-inline: 13px; }.gov-breadcrumb { font-size: .49rem; gap: 6px; }.gov-breadcrumb span { display: none; }.gov-top-actions { gap: 5px; }.preview-chip { font-size: .43rem; padding: 5px; margin-right: 0; }.gov-top-actions .icon-button { display: none; }.gov-content { width: calc(100% - 26px); padding-block: 30px 40px; }.dashboard-heading { align-items: flex-start; flex-direction: column; }.dashboard-heading h1 { font-size: 2.6rem; }.dashboard-grid--metrics { grid-template-columns: 1fr 1fr; gap: 7px; }.metric-card { min-height: 130px; padding: 12px; }.metric-card > div .eyebrow { font-size: .46rem; }.metric-card strong { font-size: 1.8rem; }.metric-card small { font-size: .55rem; }.dashboard-lower { gap: 8px; }.dashboard-panel { padding: 15px; }.dashboard-bottom-note { grid-template-columns: 1fr; gap: 9px; }.gov-footer { padding: 12px 13px; flex-direction: column; align-items: flex-start; line-height: 1.5; font-size: .49rem; }.detection-config, .detection-results { padding: 15px; }.api-connection-strip { flex-wrap: wrap; }.api-connection-strip > span:nth-of-type(2) { flex-basis: calc(100% - 28px); order: 3; }.api-connection-strip button { margin-left: auto; }.two-field-row { grid-template-columns: 1fr 1fr; gap: 8px; }.detection-actions { flex-direction: column; }.results-placeholder { min-height: 350px; }.processing-state { min-height: 360px; padding: 15px; }.result-metrics { gap: 5px; }.result-metrics > div { padding: 10px 7px; }.result-metrics span { font-size: .42rem; }.result-metrics b { font-size: 1.35rem; }
 }
+
+
+
+/* ROADS refreshed visual identity — cobalt / electric blue / violet gradients */
+:root {
+  background: #f4f6ff;
+}
+body {
+  background:
+    radial-gradient(ellipse at 8% 5%, rgba(32,80,238,.13), transparent 34rem),
+    radial-gradient(ellipse at 92% 18%, rgba(107,29,201,.11), transparent 32rem),
+    linear-gradient(145deg, #f8f9ff 0%, #eef2ff 48%, #f7f4ff 100%);
+  background-attachment: fixed;
+}
+::selection { background: #2050EE; color: #fff; }
+.eyebrow-rule, .tiny-square, .tiny-square--orange { background: #6B1DC9; }
+.tiny-square--blue, .tiny-square--lime { background: #2050EE; }
+h1 em, h2 em, .signin-main h1 em, .access-card h2 em { color: #2050EE; }
+.button--orange {
+  background: linear-gradient(115deg, #114CC4 0%, #2050EE 58%, #6B1DC9 100%);
+  color: #fff;
+  box-shadow: 0 9px 24px rgba(32,80,238,.22);
+}
+.button--orange:hover {
+  background: linear-gradient(115deg, #2050EE 0%, #6B1DC9 100%);
+  box-shadow: 0 12px 28px rgba(107,29,201,.25);
+}
+.button--dark { background: linear-gradient(120deg, #182e70, #34206e); color: #fff; }
+.button--dark:hover { background: linear-gradient(120deg, #2050EE, #6B1DC9); color: #fff; }
+.button--paper:hover { background: #e5eaff; }
+.text-link { border-color: #6B1DC9; }
+.site-header {
+  background: linear-gradient(100deg, rgba(248,250,255,.92), rgba(240,243,255,.88) 55%, rgba(248,243,255,.92));
+  border-bottom-color: rgba(32,80,238,.14);
+}
+.brand-mark { background: linear-gradient(145deg, #114CC4, #2050EE 55%, #6B1DC9); }
+.brand-mark span { background: #fff; }
+.brand-period { color: #6B1DC9; }
+.main-nav a.active::after { background: linear-gradient(90deg, #2050EE, #6B1DC9); }
+.hero-section {
+  isolation: isolate;
+}
+.hero-section::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 28px -8vw 0;
+  border-radius: 42px;
+  background:
+    radial-gradient(circle at 76% 25%, rgba(107,29,201,.13), transparent 26rem),
+    linear-gradient(120deg, rgba(17,76,196,.075), rgba(32,80,238,.035) 48%, rgba(107,29,201,.075));
+  pointer-events: none;
+}
+.hero-art {
+  background: linear-gradient(140deg, #102b72 0%, #164ac0 43%, #40208b 100%);
+  box-shadow: 0 28px 70px rgba(25,54,145,.25);
+}
+.hero-map-grid {
+  background-color: rgba(13,31,83,.58);
+  background-image:
+    linear-gradient(rgba(224,232,255,.11) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(224,232,255,.11) 1px, transparent 1px);
+}
+.road-line { background: rgba(127,164,255,.68); box-shadow: 0 0 0 5px rgba(32,80,238,.18); }
+.road-line--b { background: rgba(178,142,255,.62); }
+.road-line--c, .road-line--d { background: rgba(113,145,255,.65); }
+.art-stamp { color: #c9b2ff; }
+.intro-section, .workflow-section, .closing-section {
+  position: relative;
+  background: linear-gradient(135deg, rgba(255,255,255,.32), rgba(230,237,255,.45) 55%, rgba(243,233,255,.38));
+}
+.map-preview-section {
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(32,80,238,.10), transparent 35rem),
+    linear-gradient(120deg, #e8eeff 0%, #f0edff 100%);
+}
+.access-section {
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(107,29,201,.48), transparent 30rem),
+    radial-gradient(ellipse at 0% 100%, rgba(32,80,238,.45), transparent 34rem),
+    linear-gradient(120deg, #102c78 0%, #173eaa 48%, #3b197a 100%);
+  color: #f5f7ff;
+}
+.access-section .eyebrow, .access-section p { color: #d5defc; }
+.access-section .button--paper { color: #18264b; }
+.site-footer {
+  background: linear-gradient(115deg, #e8eeff 0%, #f2efff 100%);
+  border-top-color: rgba(32,80,238,.16);
+}
+.info-page, .public-map-page {
+  background:
+    radial-gradient(ellipse at 90% 0%, rgba(107,29,201,.08), transparent 28rem);
+}
+.service-card, .contact-layout, .faq-item { border-color: var(--line); }
+.service-card-head, .faq-number, .contact-symbol { color: #fff; }
+.contact-symbol { background: linear-gradient(145deg, #114CC4, #6B1DC9); }
+.info-callout, .form-notice {
+  background: linear-gradient(110deg, #e8efff, #f0eaff);
+  border-left-color: #6B1DC9;
+}
+.about-statement-mark { background: linear-gradient(145deg, #114CC4, #2050EE 55%, #6B1DC9); }
+.about-values > div { border-top-color: #2050EE; }
+.signin-page { background: #f4f6ff; }
+.signin-left {
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(32,80,238,.55), transparent 34rem),
+    radial-gradient(ellipse at 95% 88%, rgba(107,29,201,.55), transparent 30rem),
+    linear-gradient(135deg, #0d286f 0%, #153fa8 48%, #351675 100%);
+}
+.signin-left::after { color: rgba(255,255,255,.075); }
+.signin-right {
+  background:
+    radial-gradient(ellipse at 90% 8%, rgba(107,29,201,.11), transparent 26rem),
+    linear-gradient(145deg, #f8faff 0%, #edf2ff 100%);
+}
+.signin-card {
+  padding: 42px;
+  border: 1px solid rgba(32,80,238,.13);
+  border-radius: 18px;
+  background: rgba(255,255,255,.78);
+  box-shadow: 0 24px 70px rgba(24,48,120,.13);
+  backdrop-filter: blur(16px);
+}
+.signin-card input { border-radius: 9px; }
+.gov-shell {
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(107,29,201,.09), transparent 32rem),
+    linear-gradient(145deg, #f5f7ff 0%, #edf2ff 58%, #f7f2ff 100%);
+}
+.gov-sidebar, .gov-sidebar-inner, .gov-nav {
+  background: linear-gradient(180deg, #103b9d 0%, #164ac0 48%, #392080 100%);
+  color: #fff;
+}
+.gov-sidebar .brand, .gov-sidebar .brand-word, .gov-sidebar a,
+.gov-sidebar .sidebar-label { color: #fff; }
+.gov-sidebar .brand-word small { color: rgba(255,255,255,.72); }
+.gov-sidebar .brand-mark { background: rgba(255,255,255,.16); }
+.gov-sidebar .brand-mark span { background: #fff; }
+.gov-sidebar a.active, .gov-sidebar a:hover {
+  background: linear-gradient(100deg, rgba(255,255,255,.22), rgba(255,255,255,.08));
+}
+.gov-topbar {
+  background: rgba(247,249,255,.82);
+  border-bottom-color: rgba(32,80,238,.14);
+}
+.dashboard-heading { color: var(--ink); }
+.api-connection-strip, .gps-summary {
+  background: linear-gradient(110deg, rgba(255,255,255,.92), rgba(231,238,255,.92) 65%, rgba(244,235,255,.88));
+  border-color: rgba(32,80,238,.17);
+  border-radius: 12px;
+}
+.map-results-panel, .results-panel-head, .search-field, .filter-panel {
+  background-color: rgba(255,255,255,.88);
+}
+.public-map-card, .map-results-panel, .service-card, .contact-form,
+.signin-card, .api-connection-strip { box-shadow: 0 12px 35px rgba(24,48,120,.07); }
+.status-badge { border-radius: 999px; }
+.card, .stat-card, .dashboard-card, .metric-card, .panel, .workflow-card,
+.principle-card, .access-card {
+  background: linear-gradient(145deg, rgba(255,255,255,.96), rgba(235,240,255,.9) 70%, rgba(245,238,255,.82));
+  border-color: rgba(32,80,238,.14);
+  box-shadow: 0 14px 38px rgba(24,48,120,.075);
+}
+:root[data-theme='dark'] body {
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(32,80,238,.22), transparent 34rem),
+    radial-gradient(ellipse at 92% 18%, rgba(107,29,201,.20), transparent 32rem),
+    linear-gradient(145deg, #10172f 0%, #151f40 55%, #21153d 100%);
+}
+:root[data-theme='dark'] .site-header,
+:root[data-theme='dark'] .gov-topbar {
+  background: rgba(16,23,47,.84);
+  border-color: rgba(142,171,255,.18);
+}
+:root[data-theme='dark'] .intro-section,
+:root[data-theme='dark'] .workflow-section,
+:root[data-theme='dark'] .closing-section,
+:root[data-theme='dark'] .site-footer,
+:root[data-theme='dark'] .map-preview-section,
+:root[data-theme='dark'] .signin-right {
+  background: linear-gradient(130deg, #151f40 0%, #1b2851 55%, #281b49 100%);
+}
+:root[data-theme='dark'] .signin-card,
+:root[data-theme='dark'] .card,
+:root[data-theme='dark'] .stat-card,
+:root[data-theme='dark'] .dashboard-card,
+:root[data-theme='dark'] .metric-card,
+:root[data-theme='dark'] .panel {
+  background: linear-gradient(145deg, rgba(31,45,83,.96), rgba(38,43,91,.94));
+  border-color: rgba(142,171,255,.2);
+}
+:root[data-theme='dark'] .gov-shell {
+  background: linear-gradient(145deg, #10172f, #17234a 60%, #24183f);
+}
+:root[data-theme='dark'] .api-connection-strip,
+:root[data-theme='dark'] .gps-summary,
+:root[data-theme='dark'] .map-results-panel,
+:root[data-theme='dark'] .search-field,
+:root[data-theme='dark'] .filter-panel {
+  background: linear-gradient(110deg, #1b2851, #25234e);
+  border-color: rgba(142,171,255,.2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-section::before { animation: roads-gradient-drift 18s ease-in-out infinite alternate; }
+  @keyframes roads-gradient-drift {
+    from { transform: translate3d(-1%, 0, 0); }
+    to { transform: translate3d(1%, 1.2%, 0); }
+  }
+}
+.annotated-image { display: block; width: 100%; max-height: 480px; object-fit: contain; margin-top: 19px; background: #171a17; }

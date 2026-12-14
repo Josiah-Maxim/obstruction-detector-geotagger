@@ -1,7 +1,7 @@
 # Road Object Detector
 
-Detect road objects in videos with YOLO, optionally geotag detections, and
-create an HTML map report plus CSV and GeoJSON exports.
+Detect road objects in videos or still images with YOLO, optionally geotag
+detections, and create an HTML map report plus CSV and GeoJSON exports.
 
 ## Requirements
 
@@ -9,7 +9,8 @@ create an HTML map report plus CSV and GeoJSON exports.
 - `best.pt` is the trained model used by the app and is included in this repo.
 - Tesseract OCR is optional. It is used to read GPS coordinates printed on a
   video; install the Tesseract program separately if you need that feature.
-- ExifTool is optional and is used to read GPS metadata embedded in videos.
+- ExifTool is optional and is used to read GPS metadata embedded in videos and
+  still images.
 
 ## Setup
 
@@ -78,18 +79,26 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Tesseract and ExifTool
-are optional; automatic reading of printed GPS coordinates needs the Tesseract
-program installed on the API machine. Jobs are held in memory and are lost
-when the API restarts, and a single video is processed at a time. The web app
-has no authentication; do not expose it publicly or use it for restricted
-government data.
+Open [http://localhost:5173](http://localhost:5173). The Detection Workspace
+accepts videos and JPG/JPEG, PNG, or WebP images in the same upload area.
+Tesseract and ExifTool are optional; automatic reading of printed video GPS
+coordinates needs Tesseract, while embedded image GPS needs ExifTool on the API
+machine. Jobs are held in memory and are lost when the API restarts, and a
+single media file is processed at a time. The web app
+has no backend authentication; do not expose it publicly or use it for
+restricted government data. The Government Access screen has a frontend-only
+gallery-walk demo login, which is not a security boundary and must not be used
+as a permanent production authentication mechanism. A government deployment
+requires backend authentication, securely hashed passwords, server-managed
+sessions, and role-based authorization. The existing government dashboard
+preview remains accessible; `/government/detection` requires the demo login.
 
 ## Location sources
 
-The detector can use a GPX track, a supplied route, GPS embedded in a video,
-or coordinates read from the video overlay. Mapillary lookup is also available
-when a `MAPILLARY_TOKEN` is configured.
+The detector can use a GPX track, a supplied route, GPS embedded in a video or
+image, or coordinates read from the video overlay. For still images, GPX/route
+input uses its first coordinate because images have no video timeline.
+Mapillary lookup is also available when a `MAPILLARY_TOKEN` is configured.
 
 ## Privacy and local files
 

@@ -13,7 +13,7 @@ export type DetectionMapPoint = {
   longitude: number;
   className: string;
   confidence: number;
-  timeSeconds: number;
+  timeSeconds?: number;
   trackId?: number;
   frame?: number;
 };
@@ -26,7 +26,7 @@ type DetectionGeoJson = {
     properties: {
       class: string;
       confidence: number;
-      time_s: number;
+      time_s: number | '';
       track_id?: number;
       frame?: number;
     };
@@ -62,6 +62,7 @@ export type DetectionJob = {
     total: number;
     geotagged: number;
     duration: number;
+    media_type?: 'video' | 'image';
     counts: Record<string, number>;
     gps: GpsSummary;
     video_playable?: boolean;
@@ -115,14 +116,15 @@ export async function getDetectionMapPoints(jobId: string): Promise<DetectionMap
   }
   return collection.features.map(feature => {
     const [longitude, latitude] = feature.geometry.coordinates;
-    const { class: className, confidence, time_s: timeSeconds, track_id: trackId, frame } = feature.properties;
+    const { class: className, confidence, time_s: rawTimeSeconds, track_id: trackId, frame } = feature.properties;
+    const timeSeconds = typeof rawTimeSeconds === 'number' ? rawTimeSeconds : undefined;
     if (
       feature.geometry.type !== 'Point'
       || !Number.isFinite(latitude)
       || !Number.isFinite(longitude)
       || typeof className !== 'string'
       || !Number.isFinite(confidence)
-      || !Number.isFinite(timeSeconds)
+      || (timeSeconds !== undefined && !Number.isFinite(timeSeconds))
     ) {
       throw new Error('The GeoJSON artifact contains an invalid detection point.');
     }
@@ -130,7 +132,7 @@ export async function getDetectionMapPoints(jobId: string): Promise<DetectionMap
   });
 }
 
-export function artifactUrl(jobId: string, artifact: 'annotated_video' | 'report' | 'csv' | 'geojson') {
+export function artifactUrl(jobId: string, artifact: 'annotated_video' | 'annotated_image' | 'report' | 'csv' | 'geojson') {
   return `${API_BASE}/api/detection-jobs/${jobId}/artifacts/${artifact}`;
 }
 

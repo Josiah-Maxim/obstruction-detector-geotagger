@@ -6,7 +6,7 @@ React + Vite frontend for the Roadside Obstruction Analysis System.
 
 - Node.js 20 LTS or newer
 - npm
-- The ROADS Python API from the repository root for video detection
+- The ROADS Python API from the repository root for video and image detection
 
 ## Install and run
 
@@ -41,14 +41,18 @@ Connected to the API adapter routes that exist in this repository:
 - `GET /api/detection-jobs/{job_id}`
 - `GET /api/detection-jobs/{job_id}/artifacts/{artifact_name}`
 
-The detection workspace uploads a video, checks job status, and links to the engine's generated MP4, HTML, CSV, and GeoJSON artifacts.
+The detection workspace accepts videos and JPG/JPEG, PNG, or WebP images through
+the same upload control. Jobs return the annotated media, HTML report, CSV, and
+GeoJSON artifacts. Images with embedded GPS metadata are geotagged through
+ExifTool; GPX or route input can also be used, with its first coordinate applied
+to a still image.
 
 ## Features in this frontend build
 
 - Public landing page, About, Services, FAQ, Contact, and public map pages
 - OpenStreetMap base map (public obstruction overlays are not connected yet)
 - Government sign-in screen and clearly labelled operations preview
-- Detection upload workspace wired to the existing FastAPI adapter
+- Video/image detection workspace wired to the existing FastAPI adapter
 - Dark/light mode, text resizing, read-aloud, keyboard focus styles, responsive layout, and reduced-motion support
 
 ## Important current limitations
