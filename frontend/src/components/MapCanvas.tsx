@@ -64,7 +64,10 @@ export function MapCanvas({
               <Popup>
                 <b>{detection.className}</b><br />
                 Confidence: {detection.confidence.toFixed(2)}<br />
-                Video time: {formatVideoTime(detection.timeSeconds)}
+                Location: {detection.latitude.toFixed(5)}, {detection.longitude.toFixed(5)}
+                {detection.timeSeconds !== undefined && <>
+                  <br />Video time: {formatVideoTime(detection.timeSeconds)}
+                </>}
               </Popup>
             </CircleMarker>;
           })}

@@ -6,6 +6,7 @@ import { StatusBadge } from '../components/StatusBadge';
 
 type GpsMode = 'auto' | 'gpx' | 'route';
 const sleep = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+const isImageFile = (file: File) => /\.(jpe?g|png|webp)$/i.test(file.name);
 
 export function DetectionWorkspace() {
   const [apiReady, setApiReady] = useState(false);
@@ -27,6 +28,7 @@ export function DetectionWorkspace() {
   const [jobId, setJobId] = useState('');
   const stopRef = useRef(false);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const imageSelected = video !== null && isImageFile(video);
 
   async function refreshApiHealth() {
     try {
@@ -46,8 +48,7 @@ export function DetectionWorkspace() {
     return () => { stopRef.current = true; };
   }, []);
 
-  function onVideoChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
+  function selectUpload(file: File | null) {
     setVideo(file);
     setError('');
     setMapError('');
@@ -56,8 +57,12 @@ export function DetectionWorkspace() {
     setJobId('');
   }
 
+  function onVideoChange(event: ChangeEvent<HTMLInputElement>) {
+    selectUpload(event.target.files?.[0] ?? null);
+  }
+
   async function runDetection() {
-    if (!video) { setError('Choose a road video before starting detection.'); return; }
+    if (!video) { setError('Choose a video or image before starting detection.'); return; }
     if (gpsMode === 'gpx' && !gpx) { setError('Choose a GPX track for the selected GPS mode.'); return; }
     if (gpsMode === 'route' && !route.trim()) { setError('Enter route coordinates for the selected GPS mode.'); return; }
     setBusy(true); setError(''); setMapError(''); setDetections(null); setJob(null); setJobId(''); stopRef.current = false;
@@ -100,39 +105,40 @@ export function DetectionWorkspace() {
 
   const completed = job?.status === 'completed' && job.result;
   return <div className="detection-page">
-    <div className="dashboard-heading"><div><span className="eyebrow">OPERATIONS / ANALYSIS</span><h1>Detection <em>workspace.</em></h1><p>Submit road footage to the original ROADS detection engine.</p></div><StatusBadge tone={apiReady ? 'good' : 'warning'}>{apiReady ? 'API + MODEL READY' : 'API NOT READY'}</StatusBadge></div>
+    <div className="dashboard-heading"><div><span className="eyebrow">OPERATIONS / ANALYSIS</span><h1>Detection <em>workspace.</em></h1><p>Submit road videos or still images to the original ROADS detection engine.</p></div><StatusBadge tone={apiReady ? 'good' : 'warning'}>{apiReady ? 'API + MODEL READY' : 'API NOT READY'}</StatusBadge></div>
     <div className="preview-warning"><AlertCircle size={18} /><div><b>Government access is not authenticated in this build.</b><p>This screen is wired to the local FastAPI adapter for development/testing. Do not expose it publicly or use it for restricted government data until server-side authentication and authorization are implemented.</p></div></div>
     <div className="api-connection-strip"><span className={`connection-indicator ${apiReady ? 'is-up' : ''}`} /><b>Backend connection</b><span>{apiMessage}</span><button onClick={() => void refreshApiHealth()}><RefreshCw size={14} /> Refresh</button></div>
     <div className="detection-grid">
-      <section className="dashboard-panel detection-config"><div className="panel-head"><div><span className="eyebrow">01 / INPUT</span><h2>Source footage</h2></div><span className="panel-index">UPLOAD</span></div>
-        <button type="button" className={`upload-dropzone ${video ? 'upload-dropzone--selected' : ''}`} onClick={() => videoInputRef.current?.click()} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) setVideo(f); }}>
-          {video ? <><CheckCircle2 size={28} /><b>{video.name}</b><small>{(video.size / 1024 / 1024).toFixed(1)} MB · Click to replace</small></> : <><UploadCloud size={29} /><b>Drop road footage here</b><small>or browse files · MP4, MOV, AVI, MKV, WEBM, M4V</small><span className="upload-cta">Choose video <ArrowDownToLine size={14} /></span></>}
+      <section className="dashboard-panel detection-config"><div className="panel-head"><div><span className="eyebrow">01 / INPUT</span><h2>Source file</h2></div><span className="panel-index">UPLOAD</span></div>
+        <button type="button" className={`upload-dropzone ${video ? 'upload-dropzone--selected' : ''}`} onClick={() => videoInputRef.current?.click()} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) selectUpload(f); }}>
+          {video ? <><CheckCircle2 size={28} /><b>{video.name}</b><small>{(video.size / 1024 / 1024).toFixed(1)} MB · {imageSelected ? 'Image' : 'Video'} · Click to replace</small></> : <><UploadCloud size={29} /><b>Drop a video or image here</b><small>or browse files · MP4, MOV, AVI, MKV, WEBM, M4V, JPG/JPEG, PNG, WEBP</small><span className="upload-cta">Choose file <ArrowDownToLine size={14} /></span></>}
         </button>
-        <input ref={videoInputRef} className="visually-hidden" type="file" accept=".mp4,.mov,.avi,.mkv,.webm,.m4v,video/*" onChange={onVideoChange} />
-        <div className="form-section"><div className="form-section-heading"><span className="eyebrow">02 / LOCATION</span><span className="optional-tag">GPS INPUT</span></div><label className="form-label">GPS source<select value={gpsMode} onChange={e => setGpsMode(e.target.value as GpsMode)}><option value="auto">Automatic (video metadata / overlay)</option><option value="gpx">Upload GPX track</option><option value="route">Provide route coordinates</option></select></label>
-          {gpsMode === 'auto' && health?.tesseract_available === false && <p className="inline-note tesseract-note" role="status">Reading GPS coordinates printed on the video requires Tesseract installed on the API machine.</p>}
+        <input ref={videoInputRef} className="visually-hidden" type="file" accept=".mp4,.mov,.avi,.mkv,.webm,.m4v,.jpg,.jpeg,.png,.webp,video/*,image/jpeg,image/png,image/webp" onChange={onVideoChange} />
+        <div className="form-section"><div className="form-section-heading"><span className="eyebrow">02 / LOCATION</span><span className="optional-tag">GPS INPUT</span></div><label className="form-label">GPS source<select value={gpsMode} onChange={e => setGpsMode(e.target.value as GpsMode)}><option value="auto">{imageSelected ? 'Automatic (image GPS metadata)' : 'Automatic (video metadata / overlay)'}</option><option value="gpx">Upload GPX track</option><option value="route">Provide route coordinates</option></select></label>
+          {gpsMode === 'auto' && !imageSelected && health?.tesseract_available === false && <p className="inline-note tesseract-note" role="status">Reading GPS coordinates printed on the video requires Tesseract installed on the API machine.</p>}
+          {gpsMode === 'auto' && imageSelected && health?.exiftool_available === false && <p className="inline-note tesseract-note" role="status">Reading embedded image GPS requires ExifTool installed on the API machine.</p>}
           {gpsMode === 'gpx' && <label className="file-input-label">GPX track<input type="file" accept=".gpx,application/gpx+xml" onChange={e => setGpx(e.target.files?.[0] ?? null)} />{gpx && <small>{gpx.name}</small>}</label>}
           {gpsMode === 'route' && <label className="form-label">Route coordinates<textarea value={route} onChange={e => setRoute(e.target.value)} placeholder="14.5995,120.9842; 14.6001,120.9850" rows={3} /><small>Enter semicolon-separated latitude,longitude pairs in travel order.</small></label>}
-          <label className="form-label">GPS time offset <span className="field-value">{gpsOffset.toFixed(1)} sec</span><input type="range" min="-60" max="60" step="0.5" value={gpsOffset} onChange={e => setGpsOffset(Number(e.target.value))} /></label>
-          <p className="inline-note">Automatic mode retains the original detector's embedded GPS and video-overlay OCR behavior.</p>
+          {!imageSelected && <label className="form-label">GPS time offset <span className="field-value">{gpsOffset.toFixed(1)} sec</span><input type="range" min="-60" max="60" step="0.5" value={gpsOffset} onChange={e => setGpsOffset(Number(e.target.value))} /></label>}
+          <p className="inline-note">{imageSelected ? 'Automatic mode reads embedded GPS coordinates from the image. For GPX or route input, the first coordinate is used because a still image has no video timeline.' : 'Automatic mode retains the original detector\'s embedded GPS and video-overlay OCR behavior.'}</p>
         </div>
         <div className="form-section"><div className="form-section-heading"><span className="eyebrow">03 / DETECTION</span><span className="optional-tag">ENGINE SETTINGS</span></div>
           <label className="form-label">Confidence threshold <span className="field-value">{confidence.toFixed(2)}</span><input type="range" min="0.05" max="0.90" step="0.01" value={confidence} onChange={e => setConfidence(Number(e.target.value))} /></label>
-          <div className="two-field-row"><label className="form-label">Minimum track hits<input type="number" min="1" max="30" value={minHits} onChange={e => setMinHits(Math.max(1, Math.min(30, Number(e.target.value))))} /></label><label className="form-label">Frame stride<input type="number" min="1" max="5" value={frameStride} onChange={e => setFrameStride(Math.max(1, Math.min(5, Number(e.target.value))))} /></label></div>
-          <p className="inline-note">Defaults mirror the original Streamlit interface: confidence 0.15, minimum hits 5, frame stride 1.</p>
+          {!imageSelected && <div className="two-field-row"><label className="form-label">Minimum track hits<input type="number" min="1" max="30" value={minHits} onChange={e => setMinHits(Math.max(1, Math.min(30, Number(e.target.value))))} /></label><label className="form-label">Frame stride<input type="number" min="1" max="5" value={frameStride} onChange={e => setFrameStride(Math.max(1, Math.min(5, Number(e.target.value))))} /></label></div>}
+          <p className="inline-note">{imageSelected ? 'The image is analyzed once using the same obstruction classes, confidence filters, and duplicate merging as video frames.' : 'Defaults mirror the original Streamlit interface: confidence 0.15, minimum hits 5, frame stride 1.'}</p>
         </div>
         {error && <div className="error-message" role="alert"><AlertCircle size={16} />{error}</div>}
-        <div className="detection-actions"><button className="button button--orange button--full" disabled={!apiReady || busy || !video} onClick={runDetection}>{busy ? <><LoaderCircle className="spin" size={17} /> Processing footage…</> : <><Play size={16} /> Run detection</>}</button><button className="button button--outline" onClick={reset} disabled={busy}>Reset</button></div>
+        <div className="detection-actions"><button className="button button--orange button--full" disabled={!apiReady || busy || !video} onClick={runDetection}>{busy ? <><LoaderCircle className="spin" size={17} /> Processing file…</> : <><Play size={16} /> Run detection</>}</button><button className="button button--outline" onClick={reset} disabled={busy}>Reset</button></div>
       </section>
       <section className="dashboard-panel detection-results"><div className="panel-head"><div><span className="eyebrow">04 / OUTPUT</span><h2>Analysis results</h2></div><span className="panel-index">RESULTS</span></div>
-        {!job && !busy && <div className="results-placeholder"><div className="results-placeholder-graphic"><div className="placeholder-frame"><span /><span /><span /></div><div className="placeholder-target">+</div></div><h3>Ready when you are.</h3><p>Choose a video, configure location inputs, and run detection. The original engine will generate the annotated video and report files.</p><div className="result-format-row"><span>MP4</span><span>HTML</span><span>CSV</span><span>GEOJSON</span></div></div>}
-        {busy && job?.status !== 'completed' && <div className="processing-state"><LoaderCircle className="spin" size={34} /><span className="eyebrow">DETECTION IN PROGRESS</span><h3>{job?.message || 'Preparing analysis…'}</h3><div className="progress-track"><div style={{ width: `${job?.progress ?? 0}%` }} /></div><div className="progress-meta"><span>{job?.status?.toUpperCase() ?? 'QUEUED'}</span><b>{job?.progress ?? 0}%</b></div><p>Keep the API server running while the original YOLO engine processes the video.</p></div>}
+        {!job && !busy && <div className="results-placeholder"><div className="results-placeholder-graphic"><div className="placeholder-frame"><span /><span /><span /></div><div className="placeholder-target">+</div></div><h3>Ready when you are.</h3><p>Choose a video or image, configure location inputs, and run detection. The original engine will generate annotated media and exports.</p><div className="result-format-row"><span>MP4 / JPG</span><span>HTML</span><span>CSV</span><span>GEOJSON</span></div></div>}
+        {busy && job?.status !== 'completed' && <div className="processing-state"><LoaderCircle className="spin" size={34} /><span className="eyebrow">DETECTION IN PROGRESS</span><h3>{job?.message || 'Preparing analysis…'}</h3><div className="progress-track"><div style={{ width: `${job?.progress ?? 0}%` }} /></div>        <div className="progress-meta"><span>{job?.status?.toUpperCase() ?? 'QUEUED'}</span><b>{job?.progress ?? 0}%</b></div><p>Keep the API server running while the original YOLO engine processes the {imageSelected ? 'image' : 'video'}.</p></div>}
         {completed && <div className="completed-results">
           <StatusBadge tone="good">DETECTION COMPLETED</StatusBadge>
           <div className="result-metrics">
             <div><span>TOTAL DETECTIONS</span><b>{completed.total}</b></div>
             <div><span>GEO-TAGGED</span><b>{completed.geotagged}</b></div>
-            <div><span>VIDEO DURATION</span><b>{Number(completed.duration).toFixed(1)}s</b></div>
+            <div><span>{completed.media_type === 'image' ? 'SOURCE TYPE' : 'VIDEO DURATION'}</span><b>{completed.media_type === 'image' ? 'IMAGE' : `${Number(completed.duration).toFixed(1)}s`}</b></div>
           </div>
           <div className="gps-summary">
             <span><b>GPS source</b> {completed.gps.method}{completed.gps.approximate && <span className="approximate-label">APPROXIMATE</span>}</span>
@@ -140,7 +146,7 @@ export function DetectionWorkspace() {
           </div>
           {(completed.geotagged === 0 || completed.gps.method === 'None') && <div className="location-warning" role="status">
             <AlertCircle size={17} />
-            <p>No detections were geotagged, so they cannot be placed on a map. Provide a GPX file or route, or use the original (not re-compressed) GPS Map Camera video.</p>
+            <p>{completed.media_type === 'image' ? 'No detections were geotagged, so they cannot be placed on a map. Upload an image with GPS metadata or provide a route coordinate.' : 'No detections were geotagged, so they cannot be placed on a map. Provide a GPX file or route, or use the original (not re-compressed) GPS Map Camera video.'}</p>
           </div>}
           {completed.geotagged > 0 && mapError && <p className="inline-note" role="status">{mapError}</p>}
           {completed.geotagged > 0 && !mapError && detections === null && <p className="inline-note" role="status">Loading detection map…</p>}
@@ -157,6 +163,11 @@ export function DetectionWorkspace() {
             preload="metadata"
             aria-label="Annotated detection video"
           />}
+          {completed.artifacts?.annotated_image && <img
+            className="annotated-image"
+            src={artifactUrl(jobId, 'annotated_image')}
+            alt="Annotated image with obstruction detection boxes"
+          />}
           <div className="counts-block">
             <span className="eyebrow">OBJECT COUNTS</span>
             {Object.entries(completed.counts ?? {}).length
@@ -165,7 +176,13 @@ export function DetectionWorkspace() {
           </div>
           <div className="artifact-list">
             <span className="eyebrow">GENERATED FILES</span>
-            {([['annotated_video', 'Annotated video', 'MP4'], ['report', 'Interactive map report', 'HTML'], ['csv', 'Detection records', 'CSV'], ['geojson', 'Geospatial data', 'GEOJSON']] as const).map(([key, label, ext]) => <a
+            {([
+              ['annotated_video', 'Annotated video', 'MP4'],
+              ['annotated_image', 'Annotated image', 'JPG'],
+              ['report', 'Interactive map report', 'HTML'],
+              ['csv', 'Detection records', 'CSV'],
+              ['geojson', 'Geospatial data', 'GEOJSON'],
+            ] as const).filter(([key]) => completed.artifacts?.[key]).map(([key, label, ext]) => <a
               key={key}
               href={artifactUrl(jobId, key)}
               {...(key === 'report' ? { target: '_blank', rel: 'noreferrer' } : { download: true })}
