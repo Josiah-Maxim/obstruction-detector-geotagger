@@ -322,10 +322,11 @@ h1 em, h2 em, .signin-main h1 em, .access-card h2 em { color: #2050EE; }
     radial-gradient(ellipse at 92% 0%, rgba(107,29,201,.09), transparent 32rem),
     linear-gradient(145deg, #f5f7ff 0%, #edf2ff 58%, #f7f2ff 100%);
 }
-.gov-sidebar, .gov-sidebar-inner, .gov-nav {
+.gov-sidebar, .gov-sidebar-inner {
   background: linear-gradient(180deg, #103b9d 0%, #164ac0 48%, #392080 100%);
   color: #fff;
 }
+.gov-sidebar .gov-nav { background: transparent; }
 .gov-sidebar .brand, .gov-sidebar .brand-word, .gov-sidebar a,
 .gov-sidebar .sidebar-label { color: #fff; }
 .gov-sidebar .brand-word small { color: rgba(255,255,255,.72); }
@@ -334,6 +335,17 @@ h1 em, h2 em, .signin-main h1 em, .access-card h2 em { color: #2050EE; }
 .gov-sidebar a.active, .gov-sidebar a:hover {
   background: linear-gradient(100deg, rgba(255,255,255,.22), rgba(255,255,255,.08));
 }
+.gov-sidebar .gov-mode-tag { color: #fff; border-color: rgba(255,255,255,.72); }
+.gov-sidebar .gov-workspace small,
+.gov-sidebar .operator-card small { color: rgba(255,255,255,.76); }
+.gov-sidebar .gov-nav--disabled { background: transparent; }
+.gov-sidebar .gov-nav--disabled > span {
+  color: rgba(255,255,255,.68);
+  opacity: 1;
+}
+.gov-sidebar .gov-nav--disabled > span svg { color: #93c5fd; }
+.gov-sidebar .gov-nav a.active,
+.gov-sidebar .gov-nav a.active svg { color: #fff; }
 .gov-topbar {
   background: rgba(247,249,255,.82);
   border-bottom-color: rgba(32,80,238,.14);
